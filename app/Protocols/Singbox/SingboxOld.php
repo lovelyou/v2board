@@ -175,6 +175,11 @@ class SingboxOld
             if (isset($grpcSettings['serviceName'])) $array['transport']['service_name'] = $grpcSettings['serviceName'];
         }
 
+        
+
+
+
+
         return $array;
     }
 
@@ -238,6 +243,84 @@ class SingboxOld
                 if (isset($grpcSettings['serviceName'])) $array['transport']['service_name'] = $grpcSettings['serviceName'];
             }
         }
+
+
+
+
+// 1. 修复 TLS 配置（兜底 server_name，并补全 alpn 防止 XHTTP + uTLS 握手失败）
+if ($server['tls']) {
+    $tlsSettings = $server['tls_settings'] ?? ($server['tlsSettings'] ?? []);
+    if (is_string($tlsSettings)) {
+        $tlsSettings = json_decode($tlsSettings, true) ?? [];
+    }
+
+    // 优先取节点配置的 server_name，如果为空则自动兜底为节点域名 ($server['host'])
+    $serverName = $tlsSettings['server_name'] ?? ($server['server_name'] ?? $server['host']);
+
+    $array['tls'] = [
+        'enabled' => true,
+        'insecure' => (bool)($tlsSettings['allow_insecure'] ?? ($tlsSettings['allowInsecure'] ?? false)),
+        'server_name' => $serverName,
+        'alpn' => ['h2', 'http/1.1'],
+        'utls' => [
+            'enabled' => true,
+            'fingerprint' => 'chrome'
+        ]
+    ];
+}
+
+// 2. 修复 XHTTP 传输层配置（适配 hiddify-sing-box 规范）
+if ($server['network'] === 'xhttp') {
+    $xhttpSettings = $server['network_settings'] ?? ($server['networkSettings'] ?? []);
+    if (is_string($xhttpSettings)) {
+        $xhttpSettings = json_decode($xhttpSettings, true) ?? [];
+    }
+
+    $array['transport'] = [
+        'type' => 'xhttp',
+        'path' => $xhttpSettings['path'] ?? '/',
+    ];
+
+    // hiddify-sing-box 要求 host 必须是纯字符串（string），不能是数组
+    $host = $xhttpSettings['host'] ?? ($xhttpSettings['Host'] ?? '');
+    if (is_array($host)) {
+        $host = $host[0] ?? '';
+    }
+    if (!empty($host)) {
+        $array['transport']['host'] = (string)$host;
+    }
+
+    // mode 为字符串（如 auto, packet-up, stream-up）
+    if (!empty($xhttpSettings['mode'])) {
+        $array['transport']['mode'] = (string)$xhttpSettings['mode'];
+    }
+
+    // 透传 extra 额外参数（如果有配置）
+    if (!empty($xhttpSettings['extra'])) {
+        $extra = is_string($xhttpSettings['extra']) 
+            ? json_decode($xhttpSettings['extra'], true) 
+            : $xhttpSettings['extra'];
+        if (is_array($extra) && !empty($extra)) {
+            $array['transport']['extra'] = $extra;
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         return $array;
     }

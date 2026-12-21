@@ -273,6 +273,16 @@ class Singbox
                 if (isset($grpcSettings['serviceName'])) $array['transport']['service_name'] = $grpcSettings['serviceName'];
             }
         }
+        if ($server['network'] === 'xhttp') {
+            $array['transport']['type'] ='xhttp';
+            if ($server['network_settings']) {
+                $xhttpSettings = $server['network_settings'];
+                if (isset($xhttpSettings['path']) && !empty($xhttpSettings['path'])) $array['transport']['path'] = $xhttpSettings['path'];
+                if (isset($xhttpSettings['host']) && !empty($xhttpSettings['host'])) $array['transport']['host'] = $xhttpSettings['host'];
+                if (isset($xhttpSettings['mode']) && !empty($xhttpSettings['mode'])) $array['transport']['mode'] = $xhttpSettings['mode'];
+             
+            }
+        }
 
         return $array;
     }
